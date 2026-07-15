@@ -12,7 +12,7 @@ prices, usage, costs, and peak-power information.
 - Personal all-in consumption prices for today and tomorrow at 15-minute resolution.
 - Estimated all-in injection compensation and forecast.
 - Current and next price plus cheapest one-hour window.
-- Latest completed day's consumption, injection, costs, and net cost.
+- Latest completed meter day's consumption, injection, costs, and net cost; looks back up to seven days when Ecofix publishes data late.
 - Current-month actual and expected costs.
 - Up to 12 completed months of monthly peak and rolling billing-peak history.
 - Config flow, reauthentication, diagnostics, translations, and local branding.
@@ -60,6 +60,151 @@ available in each entity's attributes.
 month. **Billing peak** is Ecofix's rolling value used for billing. Each sensor's
 state is its latest value and its `history` attribute contains up to 12 months
 of `{month, value}` entries suitable for dashboard charts.
+
+## Dashboard cards
+
+Install [ApexCharts Card](https://github.com/RomRider/apexcharts-card) from
+HACS before using these examples. Entity IDs can include an area prefix after
+Home Assistant regenerates them, so replace the example IDs with the IDs shown
+on your Ecofix device page.
+
+### Dynamic consumption and injection forecast
+
+This card automatically uses a one-day x-axis while only today's 92–100
+quarter-hours are available, then switches to two days after Ecofix publishes
+tomorrow's prices. The threshold of 150 also handles daylight-saving days.
+
+```yaml
+type: vertical-stack
+cards:
+  - type: conditional
+    conditions:
+      - condition: numeric_state
+        entity: sensor.ecofix_consumption_forecast
+        attribute: forecast_count
+        below: 150
+    card:
+      type: custom:apexcharts-card
+      graph_span: 1d
+      span:
+        start: day
+      now:
+        show: true
+        label: Now
+      header:
+        show: true
+        title: Ecofix consumption and injection forecast (€/kWh)
+      apex_config:
+        yaxis:
+          decimalsInFloat: 4
+      series:
+        - entity: sensor.ecofix_consumption_forecast
+          name: Consumption — all-in, VAT incl.
+          type: column
+          float_precision: 4
+          data_generator: |
+            return (entity.attributes.prices || []).map(p =>
+              [new Date(p.time).getTime(), p.price]);
+        - entity: sensor.ecofix_injection_price_forecast
+          name: Injection — all-in, VAT incl. (estimated)
+          type: line
+          stroke_width: 3
+          float_precision: 4
+          data_generator: |
+            return (entity.attributes.prices || []).map(p =>
+              [new Date(p.time).getTime(), p.price]);
+
+  - type: conditional
+    conditions:
+      - condition: numeric_state
+        entity: sensor.ecofix_consumption_forecast
+        attribute: forecast_count
+        above: 149
+    card:
+      type: custom:apexcharts-card
+      graph_span: 2d
+      span:
+        start: day
+      now:
+        show: true
+        label: Now
+      header:
+        show: true
+        title: Ecofix consumption and injection forecast (€/kWh)
+      apex_config:
+        yaxis:
+          decimalsInFloat: 4
+      series:
+        - entity: sensor.ecofix_consumption_forecast
+          name: Consumption — all-in, VAT incl.
+          type: column
+          float_precision: 4
+          data_generator: |
+            return (entity.attributes.prices || []).map(p =>
+              [new Date(p.time).getTime(), p.price]);
+        - entity: sensor.ecofix_injection_price_forecast
+          name: Injection — all-in, VAT incl. (estimated)
+          type: line
+          stroke_width: 3
+          float_precision: 4
+          data_generator: |
+            return (entity.attributes.prices || []).map(p =>
+              [new Date(p.time).getTime(), p.price]);
+```
+
+### Monthly peak and billing peak
+
+The span ends at the last completed month, avoiding an empty current-month
+section. Both series read their data from the entities' `history` attributes.
+
+```yaml
+type: custom:apexcharts-card
+header:
+  show: true
+  title: Monthly peak vs billing peak
+  show_states: true
+  colorize_states: true
+graph_span: 365d
+span:
+  end: month
+  offset: -1month
+yaxis:
+  - min: 0
+    decimals: 2
+    apex_config:
+      title:
+        text: kW
+apex_config:
+  chart:
+    height: 350
+  plotOptions:
+    bar:
+      columnWidth: 70%
+  xaxis:
+    type: datetime
+    labels:
+      format: MMM yy
+  tooltip:
+    x:
+      format: MMMM yyyy
+series:
+  - entity: sensor.ecofix_latest_monthly_peak
+    name: Monthly peak
+    type: column
+    unit: kW
+    float_precision: 3
+    data_generator: |
+      return (entity.attributes.history || []).map(point =>
+        [new Date(`${point.month}-01T00:00:00`).getTime(), point.value]);
+  - entity: sensor.ecofix_billing_peak
+    name: Billing peak
+    type: column
+    unit: kW
+    float_precision: 3
+    data_generator: |
+      return (entity.attributes.history || []).map(point =>
+        [new Date(`${point.month}-01T00:00:00`).getTime(), point.value]);
+```
 
 ## Data and security
 

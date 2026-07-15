@@ -24,6 +24,7 @@ from .const import (
 from .models import (
     EcofixPriceData,
     EcofixProject,
+    MeterData,
     PeakPowerPoint,
     PricePoint,
     deduplicate_points,
@@ -31,6 +32,8 @@ from .models import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+_METER_LOOKBACK_DAYS = 7
 
 
 class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
@@ -77,12 +80,45 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
         if self.project is None:
             raise UpdateFailed("The configured Ecofix project is no longer available")
 
+    async def _async_get_latest_meter_data(self, today: date) -> MeterData | None:
+        """Return the newest completed Ecofix meter day available."""
+        for days_ago in range(1, _METER_LOOKBACK_DAYS + 1):
+            day = today - timedelta(days=days_ago)
+            period_start = local_midnight_utc(day, self.timezone)
+            period_end = local_midnight_utc(day + timedelta(days=1), self.timezone)
+            try:
+                meter_data = await self.api.async_get_meter_data(
+                    period_start,
+                    period_end,
+                    gsrn=self.gsrn,
+                    project_id=self.project_id,
+                )
+            except EcofixAuthError:
+                raise
+            except EcofixApiError as err:
+                _LOGGER.debug(
+                    "Ecofix meter data for %s are not available yet: %s", day, err
+                )
+                continue
+
+            if (
+                meter_data.cost_values
+                or meter_data.consumption.values
+                or meter_data.injection.values
+                or meter_data.consumption.total
+                or meter_data.injection.total
+                or meter_data.consumption.price
+                or meter_data.injection.price
+            ):
+                return meter_data
+            _LOGGER.debug("Ecofix returned empty meter data for %s", day)
+
+        return None
+
     async def _async_update_data(self) -> EcofixPriceData:
         """Fetch the current and following local calendar day."""
         today = dt_util.now().astimezone(self.timezone).date()
-        yesterday = today - timedelta(days=1)
         tomorrow = today + timedelta(days=1)
-        yesterday_start = local_midnight_utc(yesterday, self.timezone)
         today_start = local_midnight_utc(today, self.timezone)
         tomorrow_start = local_midnight_utc(tomorrow, self.timezone)
 
@@ -141,12 +177,7 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
             public_points.extend(result)
 
         meter_result, monthly_cost_result = await asyncio.gather(
-            self.api.async_get_meter_data(
-                yesterday_start,
-                today_start,
-                gsrn=self.gsrn,
-                project_id=self.project_id,
-            ),
+            self._async_get_latest_meter_data(today),
             self.api.async_get_monthly_cost_info(
                 month_start,
                 today_start,

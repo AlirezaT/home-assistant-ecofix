@@ -294,7 +294,7 @@ def _raw_forecast_attributes(
 
 
 def _meter_attributes(
-    data: EcofixPriceData, _now: datetime, _timezone: ZoneInfo
+    data: EcofixPriceData, now: datetime, timezone: ZoneInfo
 ) -> dict[str, Any]:
     if data.meter_latest_day is None:
         return {}
@@ -303,7 +303,15 @@ def _meter_attributes(
         "estimated": data.meter_latest_day.is_estimated,
     }
     if data.meter_latest_day.period_start:
-        attributes["period_start"] = data.meter_latest_day.period_start.isoformat()
+        period_start = data.meter_latest_day.period_start
+        data_date = period_start.astimezone(timezone).date()
+        attributes.update(
+            {
+                "period_start": period_start.isoformat(),
+                "data_date": data_date.isoformat(),
+                "days_behind": (now.astimezone(timezone).date() - data_date).days,
+            }
+        )
     if data.meter_latest_day.period_end:
         attributes["period_end"] = data.meter_latest_day.period_end.isoformat()
     return attributes
