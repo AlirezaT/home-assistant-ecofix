@@ -1,0 +1,119 @@
+{
+  "title": "Ecofix",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Ecofix",
+        "description": "Sign in to retrieve your delivery-point-specific quarter-hour prices. Your password is used only to create an Ecofix session and is not stored by the integration.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "select_project": {
+        "title": "Select delivery point",
+        "description": "Select the dynamic electricity contract to add.",
+        "data": {
+          "project": "Delivery point"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect Ecofix",
+        "description": "The Ecofix session has expired or was revoked. Sign in again to replace it.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to Ecofix or Firebase. Try again later.",
+      "invalid_auth": "The Ecofix email or password is invalid.",
+      "no_projects": "No active dynamic Ecofix electricity contract with a usable delivery point was found.",
+      "unknown": "An unexpected Ecofix response was received.",
+      "wrong_account": "These credentials belong to a different Ecofix account."
+    },
+    "abort": {
+      "already_configured": "This Ecofix delivery point is already configured.",
+      "missing_login_context": "The Ecofix login session was lost. Start setup again.",
+      "project_not_found": "The selected Ecofix delivery point no longer exists.",
+      "reauth_successful": "Ecofix was reconnected successfully."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "current_price": {
+        "name": "Consumption price"
+      },
+      "next_price": {
+        "name": "Next consumption price"
+      },
+      "lowest_price_today": {
+        "name": "Today's lowest price"
+      },
+      "highest_price_today": {
+        "name": "Today's highest price"
+      },
+      "average_price_today": {
+        "name": "Today's average price"
+      },
+      "lowest_price_tomorrow": {
+        "name": "Tomorrow's lowest price"
+      },
+      "highest_price_tomorrow": {
+        "name": "Tomorrow's highest price"
+      },
+      "average_price_tomorrow": {
+        "name": "Tomorrow's average price"
+      },
+      "cheapest_one_hour_average": {
+        "name": "Cheapest hour price"
+      },
+      "cheapest_one_hour_start": {
+        "name": "Cheapest hour start"
+      },
+      "price_forecast": {
+        "name": "Consumption forecast"
+      },
+      "current_injection_price": {
+        "name": "Injection price"
+      },
+      "injection_price_forecast": {
+        "name": "Injection forecast"
+      },
+      "raw_market_price_forecast": {
+        "name": "Belpex forecast"
+      },
+      "public_current_price": {
+        "name": "Belpex price"
+      },
+      "monthly_actual_cost": {
+        "name": "Month cost"
+      },
+      "monthly_expected_cost": {
+        "name": "Expected month cost"
+      },
+      "latest_monthly_peak": {
+        "name": "Monthly peak"
+      },
+      "latest_day_consumption": {
+        "name": "Daily consumption"
+      },
+      "latest_day_injection": {
+        "name": "Daily injection"
+      },
+      "latest_day_consumption_cost": {
+        "name": "Daily consumption cost"
+      },
+      "latest_day_injection_credit": {
+        "name": "Daily injection credit"
+      },
+      "latest_day_net_cost": {
+        "name": "Daily net cost"
+      },
+      "billing_peak": {
+        "name": "Billing peak"
+      }
+    }
+  }
+}

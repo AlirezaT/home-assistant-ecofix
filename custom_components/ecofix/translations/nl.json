@@ -1,0 +1,119 @@
+{
+  "title": "Ecofix",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ecofix verbinden",
+        "description": "Meld je aan om de kwartierprijzen voor jouw aansluitpunt op te halen. Je wachtwoord wordt alleen gebruikt om een Ecofix-sessie aan te maken en wordt niet door de integratie opgeslagen.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        }
+      },
+      "select_project": {
+        "title": "Aansluitpunt selecteren",
+        "description": "Selecteer het dynamische elektriciteitscontract dat je wilt toevoegen.",
+        "data": {
+          "project": "Aansluitpunt"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ecofix opnieuw verbinden",
+        "description": "De Ecofix-sessie is verlopen of ingetrokken. Meld je opnieuw aan om ze te vervangen.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Kan Ecofix of Firebase niet bereiken. Probeer het later opnieuw.",
+      "invalid_auth": "Het Ecofix-e-mailadres of wachtwoord is ongeldig.",
+      "no_projects": "Er is geen actief dynamisch Ecofix-elektriciteitscontract met een bruikbaar aansluitpunt gevonden.",
+      "unknown": "Ecofix gaf een onverwacht antwoord.",
+      "wrong_account": "Deze gegevens horen bij een ander Ecofix-account."
+    },
+    "abort": {
+      "already_configured": "Dit Ecofix-aansluitpunt is al geconfigureerd.",
+      "missing_login_context": "De Ecofix-aanmeldsessie ging verloren. Start de configuratie opnieuw.",
+      "project_not_found": "Het geselecteerde Ecofix-aansluitpunt bestaat niet meer.",
+      "reauth_successful": "Ecofix is opnieuw verbonden."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "current_price": {
+        "name": "Afnameprijs"
+      },
+      "next_price": {
+        "name": "Volgende afnameprijs"
+      },
+      "lowest_price_today": {
+        "name": "Laagste prijs vandaag"
+      },
+      "highest_price_today": {
+        "name": "Hoogste prijs vandaag"
+      },
+      "average_price_today": {
+        "name": "Gemiddelde prijs vandaag"
+      },
+      "lowest_price_tomorrow": {
+        "name": "Laagste prijs morgen"
+      },
+      "highest_price_tomorrow": {
+        "name": "Hoogste prijs morgen"
+      },
+      "average_price_tomorrow": {
+        "name": "Gemiddelde prijs morgen"
+      },
+      "cheapest_one_hour_average": {
+        "name": "Goedkoopste uurprijs"
+      },
+      "cheapest_one_hour_start": {
+        "name": "Start goedkoopste uur"
+      },
+      "price_forecast": {
+        "name": "Afnameverwachting"
+      },
+      "current_injection_price": {
+        "name": "Injectieprijs"
+      },
+      "injection_price_forecast": {
+        "name": "Injectieverwachting"
+      },
+      "raw_market_price_forecast": {
+        "name": "Belpex-verwachting"
+      },
+      "public_current_price": {
+        "name": "Belpex-prijs"
+      },
+      "monthly_actual_cost": {
+        "name": "Maandkost"
+      },
+      "monthly_expected_cost": {
+        "name": "Verwachte maandkost"
+      },
+      "latest_monthly_peak": {
+        "name": "Maandpiek"
+      },
+      "latest_day_consumption": {
+        "name": "Dagafname"
+      },
+      "latest_day_injection": {
+        "name": "Daginjectie"
+      },
+      "latest_day_consumption_cost": {
+        "name": "Dagelijkse afnamekost"
+      },
+      "latest_day_injection_credit": {
+        "name": "Dagelijkse injectievergoeding"
+      },
+      "latest_day_net_cost": {
+        "name": "Dagelijkse nettokost"
+      },
+      "billing_peak": {
+        "name": "Facturatiepiek"
+      }
+    }
+  }
+}

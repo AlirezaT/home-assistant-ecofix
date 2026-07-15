@@ -1,0 +1,119 @@
+{
+  "title": "Ecofix",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connecter Ecofix",
+        "description": "Connectez-vous pour récupérer les prix quart-horaires propres à votre point de livraison. Le mot de passe sert uniquement à créer une session Ecofix et n'est pas enregistré par l'intégration.",
+        "data": {
+          "email": "E-mail",
+          "password": "Mot de passe"
+        }
+      },
+      "select_project": {
+        "title": "Sélectionner le point de livraison",
+        "description": "Sélectionnez le contrat d'électricité dynamique à ajouter.",
+        "data": {
+          "project": "Point de livraison"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnecter Ecofix",
+        "description": "La session Ecofix a expiré ou a été révoquée. Reconnectez-vous pour la remplacer.",
+        "data": {
+          "email": "E-mail",
+          "password": "Mot de passe"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de joindre Ecofix ou Firebase. Réessayez plus tard.",
+      "invalid_auth": "L'adresse e-mail ou le mot de passe Ecofix est incorrect.",
+      "no_projects": "Aucun contrat d'électricité dynamique Ecofix actif avec un point de livraison utilisable n'a été trouvé.",
+      "unknown": "Ecofix a renvoyé une réponse inattendue.",
+      "wrong_account": "Ces identifiants appartiennent à un autre compte Ecofix."
+    },
+    "abort": {
+      "already_configured": "Ce point de livraison Ecofix est déjà configuré.",
+      "missing_login_context": "La session de connexion Ecofix a été perdue. Recommencez la configuration.",
+      "project_not_found": "Le point de livraison Ecofix sélectionné n'existe plus.",
+      "reauth_successful": "Ecofix a été reconnecté."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "current_price": {
+        "name": "Prix de prélèvement"
+      },
+      "next_price": {
+        "name": "Prochain prix"
+      },
+      "lowest_price_today": {
+        "name": "Prix minimal aujourd’hui"
+      },
+      "highest_price_today": {
+        "name": "Prix maximal aujourd’hui"
+      },
+      "average_price_today": {
+        "name": "Prix moyen aujourd’hui"
+      },
+      "lowest_price_tomorrow": {
+        "name": "Prix minimal demain"
+      },
+      "highest_price_tomorrow": {
+        "name": "Prix maximal demain"
+      },
+      "average_price_tomorrow": {
+        "name": "Prix moyen demain"
+      },
+      "cheapest_one_hour_average": {
+        "name": "Prix de l’heure la moins chère"
+      },
+      "cheapest_one_hour_start": {
+        "name": "Début de l’heure la moins chère"
+      },
+      "price_forecast": {
+        "name": "Prévision de prélèvement"
+      },
+      "current_injection_price": {
+        "name": "Prix d’injection"
+      },
+      "injection_price_forecast": {
+        "name": "Prévision d’injection"
+      },
+      "raw_market_price_forecast": {
+        "name": "Prévision Belpex"
+      },
+      "public_current_price": {
+        "name": "Prix Belpex"
+      },
+      "monthly_actual_cost": {
+        "name": "Coût du mois"
+      },
+      "monthly_expected_cost": {
+        "name": "Coût mensuel prévu"
+      },
+      "latest_monthly_peak": {
+        "name": "Pointe mensuelle"
+      },
+      "latest_day_consumption": {
+        "name": "Prélèvement journalier"
+      },
+      "latest_day_injection": {
+        "name": "Injection journalière"
+      },
+      "latest_day_consumption_cost": {
+        "name": "Coût journalier"
+      },
+      "latest_day_injection_credit": {
+        "name": "Crédit d’injection journalier"
+      },
+      "latest_day_net_cost": {
+        "name": "Coût net journalier"
+      },
+      "billing_peak": {
+        "name": "Pointe de facturation"
+      }
+    }
+  }
+}
