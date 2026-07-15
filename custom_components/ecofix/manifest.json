@@ -8,7 +8,7 @@
   "documentation": "https://github.com/AlirezaT/home-assistant-ecofix",
   "integration_type": "service",
   "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/AlirezaT/home-assistant-ecofix/issues",
   "requirements": [],
-  "version": "0.3.0",
-  "issue_tracker": "https://github.com/AlirezaT/home-assistant-ecofix/issues"
+  "version": "0.3.0"
 }
