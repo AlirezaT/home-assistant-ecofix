@@ -262,7 +262,7 @@ class EcofixApi:
         headers = {
             "Accept": "application/json",
             "Content-Type": "text/plain; charset=utf-8",
-            "User-Agent": "Home Assistant Ecofix/0.3.0",
+            "User-Agent": "Home Assistant Ecofix/0.4",
         }
         if authenticated:
             if not self._auth_token:
