@@ -5,16 +5,19 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urljoin, urlparse
 
 from aiohttp import ClientError, ClientSession
 
 from .const import (
     BASE_URL,
-    FIREBASE_API_KEY,
     FIREBASE_LOGIN_URL,
+    FIREBASE_PROJECT_ID,
+    PORTAL_URL,
     REQUEST_TIMEOUT_SECONDS,
 )
 from .models import (
@@ -40,6 +43,42 @@ class EcofixConnectionError(EcofixApiError):
     """Ecofix could not be reached."""
 
 
+_PORTAL_ASSET_LIMIT_BYTES = 12 * 1024 * 1024
+_BOOTSTRAP_ASSET_PATTERN = re.compile(
+    r"""["']([^"']*flutter_bootstrap\.js(?:\?[^"']*)?)["']"""
+)
+_MAIN_ASSET_PATTERN = re.compile(
+    r"""["']([^"']*main\.dart\.js(?:\?[^"']*)?)["']"""
+)
+_GOOGLE_API_KEY_PATTERN = re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b")
+
+
+def _portal_asset_url(source: str, base_url: str, pattern: re.Pattern[str]) -> str:
+    """Return a same-origin Ecofix portal asset URL from public bootstrap code."""
+    match = pattern.search(source)
+    if match is None:
+        raise EcofixConnectionError("Ecofix portal asset could not be discovered")
+
+    asset_url = urljoin(base_url, match.group(1))
+    portal = urlparse(PORTAL_URL)
+    asset = urlparse(asset_url)
+    if asset.scheme != "https" or asset.netloc != portal.netloc:
+        raise EcofixConnectionError("Ecofix portal returned an unsafe asset URL")
+    return asset_url
+
+
+def _production_firebase_api_key(bundle: str) -> str:
+    """Extract the production Firebase web identifier from Ecofix's public app."""
+    for project_match in re.finditer(re.escape(FIREBASE_PROJECT_ID), bundle):
+        prefix = bundle[max(0, project_match.start() - 1_000) : project_match.start()]
+        candidates = tuple(_GOOGLE_API_KEY_PATTERN.finditer(prefix))
+        if candidates:
+            return candidates[-1].group(0)
+    raise EcofixConnectionError(
+        "Ecofix production Firebase configuration could not be discovered"
+    )
+
+
 def _loads(payload: str) -> Any:
     """Decode JSON while retaining decimal price precision."""
     return json.loads(payload, parse_float=Decimal)
@@ -57,8 +96,65 @@ class EcofixApi:
         """Return whether a Serverpod session token is configured."""
         return bool(self._auth_token)
 
+    async def _async_portal_text(self, url: str) -> str:
+        """Download a bounded public asset from Ecofix's HTTPS portal."""
+        parsed = urlparse(url)
+        portal = urlparse(PORTAL_URL)
+        if parsed.scheme != "https" or parsed.netloc != portal.netloc:
+            raise EcofixConnectionError("Refusing to load a non-Ecofix portal asset")
+
+        try:
+            async with asyncio.timeout(REQUEST_TIMEOUT_SECONDS):
+                async with self._session.get(
+                    url,
+                    headers={
+                        "Accept": (
+                            "text/html,application/javascript;q=0.9,*/*;q=0.1"
+                        ),
+                        "User-Agent": "Home Assistant Ecofix/0.5",
+                    },
+                ) as response:
+                    if response.status >= 400:
+                        raise EcofixConnectionError(
+                            f"Ecofix portal returned HTTP {response.status}"
+                        )
+                    if (
+                        response.content_length is not None
+                        and response.content_length > _PORTAL_ASSET_LIMIT_BYTES
+                    ):
+                        raise EcofixConnectionError(
+                            "Ecofix portal asset exceeded the safety limit"
+                        )
+                    payload = await response.read()
+        except EcofixApiError:
+            raise
+        except (TimeoutError, ClientError) as err:
+            raise EcofixConnectionError("Unable to load the Ecofix portal") from err
+
+        if len(payload) > _PORTAL_ASSET_LIMIT_BYTES:
+            raise EcofixConnectionError("Ecofix portal asset exceeded the safety limit")
+        return payload.decode("utf-8", errors="replace")
+
+    async def _async_firebase_api_key(self) -> str:
+        """Discover Ecofix's current production Firebase web identifier."""
+        portal_html = await self._async_portal_text(PORTAL_URL)
+        bootstrap_url = _portal_asset_url(
+            portal_html,
+            PORTAL_URL,
+            _BOOTSTRAP_ASSET_PATTERN,
+        )
+        bootstrap = await self._async_portal_text(bootstrap_url)
+        bundle_url = _portal_asset_url(
+            bootstrap,
+            bootstrap_url,
+            _MAIN_ASSET_PATTERN,
+        )
+        bundle = await self._async_portal_text(bundle_url)
+        return _production_firebase_api_key(bundle)
+
     async def async_login(self, email: str, password: str) -> EcofixAuthSession:
         """Authenticate with Firebase and exchange its ID token for Ecofix."""
+        firebase_api_key = await self._async_firebase_api_key()
         firebase_payload = {
             "email": email,
             "password": password,
@@ -69,7 +165,7 @@ class EcofixApi:
             async with asyncio.timeout(REQUEST_TIMEOUT_SECONDS):
                 async with self._session.post(
                     FIREBASE_LOGIN_URL,
-                    params={"key": FIREBASE_API_KEY},
+                    params={"key": firebase_api_key},
                     json=firebase_payload,
                     headers={"Accept": "application/json"},
                 ) as response:
@@ -262,7 +358,7 @@ class EcofixApi:
         headers = {
             "Accept": "application/json",
             "Content-Type": "text/plain; charset=utf-8",
-            "User-Agent": "Home Assistant Ecofix/0.4",
+            "User-Agent": "Home Assistant Ecofix/0.5.0",
         }
         if authenticated:
             if not self._auth_token:

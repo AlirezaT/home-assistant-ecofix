@@ -22,9 +22,7 @@ PORTAL_URL: Final = "https://portal.ecofixgp.be/"
 FIREBASE_LOGIN_URL: Final = (
     "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword"
 )
-# Firebase Web API keys identify a public web application; they are not account
-# credentials. This value is shipped in Ecofix's public portal bundle.
-FIREBASE_API_KEY: Final = "***REMOVED_FIREBASE_WEB_KEY***"
+FIREBASE_PROJECT_ID: Final = "ecofix-gp-production"
 
 PRICE_UNIT: Final = "EUR/kWh"
 ENERGY_UNIT: Final = "kWh"

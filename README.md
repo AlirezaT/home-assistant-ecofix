@@ -212,6 +212,13 @@ The password is sent to Firebase only during setup or reauthentication. Home
 Assistant stores the revocable Ecofix session token, not the password. Diagnostic
 data redacts authentication and delivery-point identifiers.
 
+During login, the integration downloads Ecofix's public portal bootstrap and
+current application bundle over HTTPS, discovers the production Firebase web
+identifier, and uses it only for that login request. The identifier is not
+embedded in this repository, logged, or stored in the Home Assistant config
+entry. This also keeps the integration aligned when Ecofix rotates its public
+web configuration.
+
 This project uses Ecofix portal endpoints that are not a documented public API;
 Ecofix may change them without notice. This integration is not affiliated with
 or endorsed by Ecofix Gas & Power.
