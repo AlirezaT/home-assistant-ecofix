@@ -24,10 +24,23 @@
           "email": "E-mail",
           "password": "Mot de passe"
         }
+      },
+      "reconfigure": {
+        "title": "Mettre à jour les identifiants Ecofix",
+        "description": "Saisissez les identifiants actuels du même compte Ecofix. L’intégration vérifie l’accès au point de livraison configuré et remplace la session enregistrée sans recréer les entités.",
+        "data": {
+          "email": "E-mail",
+          "password": "Mot de passe"
+        },
+        "data_description": {
+          "email": "L’adresse e-mail actuelle utilisée pour le portail client Ecofix.",
+          "password": "Utilisé une fois pour créer un jeton de session Ecofix de remplacement."
+        }
       }
     },
     "error": {
       "cannot_connect": "Impossible de joindre Ecofix ou Firebase. Réessayez plus tard.",
+      "delivery_point_unavailable": "Ces identifiants ne donnent pas accès au point de livraison Ecofix configuré.",
       "invalid_auth": "L'adresse e-mail ou le mot de passe Ecofix est incorrect.",
       "no_projects": "Aucun contrat d'électricité dynamique Ecofix actif avec un point de livraison utilisable n'a été trouvé.",
       "unknown": "Ecofix a renvoyé une réponse inattendue.",
@@ -37,7 +50,9 @@
       "already_configured": "Ce point de livraison Ecofix est déjà configuré.",
       "missing_login_context": "La session de connexion Ecofix a été perdue. Recommencez la configuration.",
       "project_not_found": "Le point de livraison Ecofix sélectionné n'existe plus.",
-      "reauth_successful": "Ecofix a été reconnecté."
+      "reauth_successful": "Ecofix a été reconnecté.",
+      "reconfigure_successful": "Les identifiants Ecofix ont été mis à jour.",
+      "wrong_account": "Ces identifiants appartiennent à un autre compte Ecofix."
     }
   },
   "entity": {

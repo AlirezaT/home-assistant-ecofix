@@ -28,10 +28,23 @@
           "email": "Email",
           "password": "Password"
         }
+      },
+      "reconfigure": {
+        "title": "Update Ecofix credentials",
+        "description": "Enter the current credentials for the same Ecofix account. The integration validates access to the configured delivery point and replaces the stored session without recreating entities.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "The current email address used for the Ecofix customer portal.",
+          "password": "Used once to create a replacement Ecofix session token."
+        }
       }
     },
     "error": {
       "cannot_connect": "Could not connect to Ecofix or Firebase. Try again later.",
+      "delivery_point_unavailable": "These credentials do not have access to the configured Ecofix delivery point.",
       "invalid_auth": "The Ecofix email or password is invalid.",
       "no_projects": "No active dynamic Ecofix electricity contract with a usable delivery point was found.",
       "unknown": "An unexpected Ecofix response was received.",
@@ -41,7 +54,9 @@
       "already_configured": "This Ecofix delivery point is already configured.",
       "missing_login_context": "The Ecofix login session was lost. Start setup again.",
       "project_not_found": "The selected Ecofix delivery point no longer exists.",
-      "reauth_successful": "Ecofix was reconnected successfully."
+      "reauth_successful": "Ecofix was reconnected successfully.",
+      "reconfigure_successful": "Ecofix credentials were updated successfully.",
+      "wrong_account": "These credentials belong to a different Ecofix account."
     }
   },
   "entity": {
