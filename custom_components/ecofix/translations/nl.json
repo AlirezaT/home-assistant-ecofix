@@ -24,10 +24,23 @@
           "email": "E-mail",
           "password": "Wachtwoord"
         }
+      },
+      "reconfigure": {
+        "title": "Ecofix-inloggegevens bijwerken",
+        "description": "Voer de huidige inloggegevens voor hetzelfde Ecofix-account in. De integratie controleert de toegang tot het geconfigureerde aansluitpunt en vervangt de opgeslagen sessie zonder entiteiten opnieuw aan te maken.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "email": "Het huidige e-mailadres voor het Ecofix-klantenportaal.",
+          "password": "Wordt één keer gebruikt om een vervangend Ecofix-sessietoken aan te maken."
+        }
       }
     },
     "error": {
       "cannot_connect": "Kan Ecofix of Firebase niet bereiken. Probeer het later opnieuw.",
+      "delivery_point_unavailable": "Deze inloggegevens geven geen toegang tot het geconfigureerde Ecofix-aansluitpunt.",
       "invalid_auth": "Het Ecofix-e-mailadres of wachtwoord is ongeldig.",
       "no_projects": "Er is geen actief dynamisch Ecofix-elektriciteitscontract met een bruikbaar aansluitpunt gevonden.",
       "unknown": "Ecofix gaf een onverwacht antwoord.",
@@ -37,7 +50,9 @@
       "already_configured": "Dit Ecofix-aansluitpunt is al geconfigureerd.",
       "missing_login_context": "De Ecofix-aanmeldsessie ging verloren. Start de configuratie opnieuw.",
       "project_not_found": "Het geselecteerde Ecofix-aansluitpunt bestaat niet meer.",
-      "reauth_successful": "Ecofix is opnieuw verbonden."
+      "reauth_successful": "Ecofix is opnieuw verbonden.",
+      "reconfigure_successful": "De Ecofix-inloggegevens zijn bijgewerkt.",
+      "wrong_account": "Deze gegevens horen bij een ander Ecofix-account."
     }
   },
   "entity": {

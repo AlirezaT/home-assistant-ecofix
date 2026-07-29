@@ -212,6 +212,12 @@ The password is sent to Firebase only during setup or reauthentication. Home
 Assistant stores the revocable Ecofix session token, not the password. Diagnostic
 data redacts authentication and delivery-point identifiers.
 
+If the Ecofix email address or password changes, open **Settings → Devices &
+services → Ecofix**, select the integration entry's menu, and choose
+**Reconfigure**. Home Assistant validates the new credentials against the
+configured delivery point, replaces the session, and reloads the same entry;
+existing devices, entities, and entity IDs are preserved.
+
 During login, the integration downloads Ecofix's public portal bootstrap and
 current application bundle over HTTPS, discovers the production Firebase web
 identifier, and uses it only for that login request. The identifier is not
