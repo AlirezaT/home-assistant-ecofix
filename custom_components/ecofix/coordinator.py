@@ -29,6 +29,7 @@ from .models import (
     PricePoint,
     deduplicate_points,
     local_midnight_utc,
+    points_for_local_day,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -67,11 +68,26 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
         """Validate the session and refresh non-secret project metadata."""
         try:
             await self.api.async_validate_sign_in()
+        except EcofixAuthError as err:
+            raise ConfigEntryAuthFailed("Ecofix authentication expired") from err
+        except EcofixApiError as err:
+            _LOGGER.warning(
+                "Unable to validate the Ecofix session; continuing with the saved "
+                "session and project: %s",
+                err,
+            )
+
+        try:
             projects = await self.api.async_get_projects()
         except EcofixAuthError as err:
             raise ConfigEntryAuthFailed("Ecofix authentication expired") from err
         except EcofixApiError as err:
-            raise UpdateFailed("Unable to validate the Ecofix session") from err
+            _LOGGER.warning(
+                "Unable to refresh Ecofix project metadata; continuing with the "
+                "saved project: %s",
+                err,
+            )
+            return
 
         self.project = next(
             (project for project in projects if project.project_id == self.project_id),
@@ -80,8 +96,54 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
         if self.project is None:
             raise UpdateFailed("The configured Ecofix project is no longer available")
 
+    def _points_or_cached(
+        self,
+        result: object,
+        *,
+        source: str,
+        day: date,
+        previous: tuple[PricePoint, ...],
+        expected_empty: bool = False,
+    ) -> tuple[PricePoint, ...]:
+        """Return fresh day prices, retaining cached points on source failure."""
+        cached = points_for_local_day(previous, day, self.timezone)
+        if isinstance(result, Exception):
+            _LOGGER.warning(
+                "%s Ecofix prices for %s are unavailable; keeping %d cached "
+                "points: %s",
+                source,
+                day,
+                len(cached),
+                result,
+            )
+            return cached
+
+        if not isinstance(result, tuple):
+            _LOGGER.warning(
+                "Ecofix returned an invalid %s price result for %s; keeping %d "
+                "cached points",
+                source.lower(),
+                day,
+                len(cached),
+            )
+            return cached
+
+        if result:
+            return result
+
+        log = _LOGGER.debug if expected_empty else _LOGGER.warning
+        log(
+            "Ecofix returned no %s prices for %s; keeping %d cached points",
+            source.lower(),
+            day,
+            len(cached),
+        )
+        return cached
+
     async def _async_get_latest_meter_data(self, today: date) -> MeterData | None:
         """Return the newest completed Ecofix meter day available."""
+        last_error: EcofixApiError | None = None
+        received_response = False
         for days_ago in range(1, _METER_LOOKBACK_DAYS + 1):
             day = today - timedelta(days=days_ago)
             period_start = local_midnight_utc(day, self.timezone)
@@ -96,11 +158,13 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
             except EcofixAuthError:
                 raise
             except EcofixApiError as err:
+                last_error = err
                 _LOGGER.debug(
                     "Ecofix meter data for %s are not available yet: %s", day, err
                 )
                 continue
 
+            received_response = True
             if (
                 meter_data.cost_values
                 or meter_data.consumption.values
@@ -113,6 +177,8 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
                 return meter_data
             _LOGGER.debug("Ecofix returned empty meter data for %s", day)
 
+        if not received_response and last_error is not None:
+            raise last_error
         return None
 
     async def _async_update_data(self) -> EcofixPriceData:
@@ -137,9 +203,16 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
             date(today.year - 1, today.month, 1), self.timezone
         )
 
-        personal_today, personal_tomorrow = await asyncio.gather(
+        (
+            personal_today,
+            personal_tomorrow,
+            public_today,
+            public_tomorrow,
+        ) = await asyncio.gather(
             self.api.async_get_prices(today_start, gsrn=self.gsrn),
             self.api.async_get_prices(tomorrow_start, gsrn=self.gsrn),
+            self.api.async_get_prices(today_start),
+            self.api.async_get_prices(tomorrow_start),
             return_exceptions=True,
         )
 
@@ -151,30 +224,40 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
                 if isinstance(personal_today, EcofixAuthError)
                 else personal_tomorrow
             )
-        if isinstance(personal_today, Exception):
-            raise UpdateFailed(
-                "Unable to fetch today's personal Ecofix prices"
-            ) from personal_today
-        if not personal_today:
-            raise UpdateFailed("Ecofix returned no personal prices for today")
 
-        personal_points: list[PricePoint] = list(personal_today)
-        if isinstance(personal_tomorrow, Exception):
-            _LOGGER.debug("Tomorrow's personal Ecofix prices are not available yet")
-        else:
-            personal_points.extend(personal_tomorrow)
-
-        public_results = await asyncio.gather(
-            self.api.async_get_prices(today_start),
-            self.api.async_get_prices(tomorrow_start),
-            return_exceptions=True,
-        )
-        public_points: list[PricePoint] = []
-        for result in public_results:
-            if isinstance(result, Exception):
-                _LOGGER.debug("Optional public Ecofix prices are unavailable")
-                continue
-            public_points.extend(result)
+        previous = self.data
+        previous_personal = previous.personal if previous else ()
+        previous_public = previous.public if previous else ()
+        personal_points = [
+            *self._points_or_cached(
+                personal_today,
+                source="Personal",
+                day=today,
+                previous=previous_personal,
+            ),
+            *self._points_or_cached(
+                personal_tomorrow,
+                source="Personal",
+                day=tomorrow,
+                previous=previous_personal,
+                expected_empty=True,
+            ),
+        ]
+        public_points = [
+            *self._points_or_cached(
+                public_today,
+                source="Public",
+                day=today,
+                previous=previous_public,
+            ),
+            *self._points_or_cached(
+                public_tomorrow,
+                source="Public",
+                day=tomorrow,
+                previous=previous_public,
+                expected_empty=True,
+            ),
+        ]
 
         meter_result, monthly_cost_result = await asyncio.gather(
             self._async_get_latest_meter_data(today),
@@ -192,18 +275,20 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
             if isinstance(result, EcofixAuthError):
                 raise ConfigEntryAuthFailed("Ecofix authentication expired") from result
 
-        meter_latest_day = None
+        meter_latest_day = previous.meter_latest_day if previous else None
         if isinstance(meter_result, Exception):
-            _LOGGER.debug(
-                "Optional Ecofix meter data are unavailable: %s", meter_result
+            _LOGGER.warning(
+                "Optional Ecofix meter data are unavailable; keeping cached data: %s",
+                meter_result,
             )
-        else:
+        elif meter_result is not None:
             meter_latest_day = meter_result
 
-        monthly_cost = None
+        monthly_cost = previous.monthly_cost if previous else None
         if isinstance(monthly_cost_result, Exception):
-            _LOGGER.debug(
-                "Optional Ecofix monthly costs are unavailable: %s",
+            _LOGGER.warning(
+                "Optional Ecofix monthly costs are unavailable; keeping cached "
+                "data: %s",
                 monthly_cost_result,
             )
         else:
@@ -220,7 +305,11 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
             except EcofixAuthError as err:
                 raise ConfigEntryAuthFailed("Ecofix authentication expired") from err
             except EcofixApiError as err:
-                _LOGGER.debug("Optional Ecofix peak power is unavailable: %s", err)
+                _LOGGER.warning(
+                    "Optional Ecofix peak power is unavailable; keeping cached "
+                    "data: %s",
+                    err,
+                )
             else:
                 self._peak_power = peak_power
                 self._peak_refresh_day = today
