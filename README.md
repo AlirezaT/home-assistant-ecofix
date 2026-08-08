@@ -15,6 +15,7 @@ prices, usage, costs, and peak-power information.
 - Latest completed meter day's consumption, injection, costs, and net cost; looks back up to seven days when Ecofix publishes data late.
 - Current-month actual and expected costs.
 - Up to 12 completed months of monthly peak and rolling billing-peak history.
+- Partial-source resilience with last-good-data retention and actionable warnings.
 - Config flow, reauthentication, diagnostics, translations, and local branding.
 
 Daily minimum, maximum, and average sensors are disabled by default. Raw Belpex
@@ -53,6 +54,20 @@ Home Assistant configuration, then restart Home Assistant.
 
 Detailed price meaning, source, VAT status, formula, and forecast points are
 available in each entity's attributes.
+
+## Failure handling
+
+Ecofix data sources are refreshed independently. If personal prices, public
+prices, meter data, monthly costs, peak power, session validation, or project
+metadata temporarily fail, the integration logs the upstream error and keeps
+the last successful data for that source. On a first start without cached data,
+only entities backed by the failed source remain unavailable; other Ecofix
+entities continue loading and updating.
+
+Public Belpex prices are never substituted for personal all-in consumption
+prices because they have different meanings. A rejected or expired session
+still starts Home Assistant's reauthentication flow, and a confirmed missing
+configured project still stops the entry because both require user action.
 
 ## Peak-power sensors
 
