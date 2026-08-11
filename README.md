@@ -9,7 +9,9 @@ prices, usage, costs, and peak-power information.
 
 ## Features
 
-- Personal all-in consumption prices for today and tomorrow at 15-minute resolution.
+- Personal all-in consumption prices for today and tomorrow at 15-minute resolution, with a clearly marked contract-formula fallback for verified tariffs.
+- A problem binary sensor showing when any forecast interval uses fallback.
+- A once-daily persistent fallback notification, enabled by a device switch.
 - Estimated all-in injection compensation and forecast.
 - Current and next price plus cheapest one-hour window.
 - Latest completed meter day's consumption, injection, costs, and net cost; looks back up to seven days when Ecofix publishes data late.
@@ -52,8 +54,25 @@ Home Assistant configuration, then restart Home Assistant.
   rate card: `((Belpex × 0.884) - 0.005 EUR/kWh) × 1.06`. Ecofix billing uses
   metered quarter-hour allocation, so the entity is marked as estimated.
 
+When Ecofix's personal-price endpoint is unavailable, verified residential
+Motion contracts from the supported 2026 tariff cohort use the public Belpex
+series and the contract energy formula:
+`((Belpex × 1.0000) + 0.011020 + green contribution) × 1.06`. The green
+contribution is `0.0160 EUR/kWh` in Flanders and `0.0305 EUR/kWh` in Wallonia.
+The fallback includes dynamic energy, the green-energy contribution, and 6% VAT;
+it excludes network costs, levies, taxes, capacity charges, and fixed fees, so it
+is an estimate rather than an all-in invoice price. Unknown products, regions,
+or tariff cohorts are never guessed.
+
 Detailed price meaning, source, VAT status, formula, and forecast points are
-available in each entity's attributes.
+available in each entity's attributes. Each forecast point also states whether
+it came from Ecofix or the formula fallback.
+
+The **Price fallback active** problem binary sensor turns on whenever at least
+one interval uses the contract formula. Its attributes show API and fallback
+counts and the affected local dates. While it is on, Home Assistant creates one
+persistent notification per local calendar day. Turn off **Fallback
+notifications** on the Ecofix device to disable and dismiss these notifications.
 
 ## Failure handling
 
@@ -64,10 +83,16 @@ the last successful data for that source. On a first start without cached data,
 only entities backed by the failed source remain unavailable; other Ecofix
 entities continue loading and updating.
 
-Public Belpex prices are never substituted for personal all-in consumption
-prices because they have different meanings. A rejected or expired session
-still starts Home Assistant's reauthentication flow, and a confirmed missing
-configured project still stops the entry because both require user action.
+Raw public Belpex prices are never presented directly as personal consumption
+prices. For explicitly verified contracts only, the integration applies the
+contract formula to otherwise missing intervals; Ecofix API values always win.
+This overlay is timestamp-by-timestamp, so one missing interval or day does not
+replace available API prices. The established consumption price entity unique
+IDs and states remain in use, keeping existing dashboards and automations
+connected. Fallback values expose `source: contract_formula` and `estimated:
+true`. A rejected or expired session still starts Home Assistant's
+reauthentication flow, and a confirmed missing configured project still stops
+the entry because both require user action.
 
 ## Peak-power sensors
 

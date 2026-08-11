@@ -36,6 +36,9 @@ class EcofixProject:
     is_dynamic: bool
     start: datetime | None
     rate_card_group_id: int | None
+    rate_card_id: int | None = None
+    electricity_type: str = ""
+    region: str = ""
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> EcofixProject | None:
@@ -93,6 +96,26 @@ class EcofixProject:
         except (KeyError, TypeError, ValueError):
             rate_card_group_id = None
 
+        try:
+            rate_card_id = int(raw["rateCardId"])
+        except (KeyError, TypeError, ValueError):
+            rate_card_id = None
+
+        raw_capabilities = raw.get("capabilities") or ()
+        capabilities = {
+            str(capability).strip().casefold()
+            for capability in raw_capabilities
+            if str(capability).strip()
+        }
+        region = next(
+            (
+                candidate
+                for candidate in ("flanders", "wallonia", "brussels")
+                if candidate in capabilities
+            ),
+            "",
+        )
+
         return cls(
             project_id=project_id,
             reference=str(raw.get("reference") or ""),
@@ -103,6 +126,9 @@ class EcofixProject:
             is_dynamic=bool(raw.get("isDynamic")),
             start=start,
             rate_card_group_id=rate_card_group_id,
+            rate_card_id=rate_card_id,
+            electricity_type=str(raw.get("typeElectricity") or "").strip(),
+            region=region,
         )
 
     @property
@@ -129,6 +155,72 @@ class PricePoint:
             start=parsed.astimezone(UTC),
             price=Decimal(str(raw["price"])),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ConsumptionPriceFormula:
+    """A verified contract energy-price formula normalized to EUR/kWh."""
+
+    contract_code: str
+    region: str
+    market_multiplier: Decimal
+    supplier_offset: Decimal
+    green_energy_contribution: Decimal
+    vat_multiplier: Decimal
+    verification_period: str
+    rate_card_group_id: int | None
+
+    def apply(self, raw_market_price: Decimal) -> Decimal:
+        """Return the estimated contract energy price including residential VAT."""
+        return (
+            raw_market_price * self.market_multiplier
+            + self.supplier_offset
+            + self.green_energy_contribution
+        ) * self.vat_multiplier
+
+    @property
+    def description(self) -> str:
+        """Return the normalized formula used for diagnostics and entity metadata."""
+        return (
+            f"((Belpex × {self.market_multiplier}) + "
+            f"{self.supplier_offset} + {self.green_energy_contribution} EUR/kWh) "
+            f"× {self.vat_multiplier}"
+        )
+
+
+def consumption_price_formula(
+    project: EcofixProject,
+) -> ConsumptionPriceFormula | None:
+    """Return a formula only for an explicitly verified contract family and cohort."""
+    # Ecofix does not expose tariff coefficients as structured API data. Standard
+    # residential Motion cards from January through August 2026 were verified to
+    # use (0.1000 x Belpex 15M) + 1.1020 cEUR/kWh before VAT. Restrict automatic
+    # fallback to projects starting in that known cohort so a future tariff change
+    # cannot silently produce an incorrect price.
+    if project.electricity_type != "EL_MOTION_NOTONL" or project.start is None:
+        return None
+    project_day = project.start.date()
+    if not date(2026, 1, 1) <= project_day <= date(2026, 8, 31):
+        return None
+
+    contribution_by_region = {
+        "flanders": Decimal("0.0160"),
+        "wallonia": Decimal("0.0305"),
+    }
+    contribution = contribution_by_region.get(project.region)
+    if contribution is None:
+        return None
+
+    return ConsumptionPriceFormula(
+        contract_code=project.electricity_type,
+        region=project.region,
+        market_multiplier=Decimal("1.0000"),
+        supplier_offset=Decimal("0.011020"),
+        green_energy_contribution=contribution,
+        vat_multiplier=Decimal("1.06"),
+        verification_period="2026-01..2026-08",
+        rate_card_group_id=project.rate_card_group_id,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,6 +368,42 @@ class EcofixPriceData:
     meter_latest_day: MeterData | None = None
     monthly_cost: MonthlyCostInfo | None = None
     peak_power: tuple[PeakPowerPoint, ...] = ()
+    contract_formula: ConsumptionPriceFormula | None = None
+
+
+def effective_personal_points(data: EcofixPriceData) -> tuple[PricePoint, ...]:
+    """Overlay API personal prices on contract-formula estimates."""
+    if data.contract_formula is None:
+        return data.personal
+
+    estimated = [
+        PricePoint(point.start, data.contract_formula.apply(point.price))
+        for point in data.public
+    ]
+    # API values always win when Ecofix supplies a point. Formula values fill only
+    # missing timestamps, allowing today and tomorrow to fail independently.
+    return deduplicate_points([*estimated, *data.personal])
+
+
+def is_contract_formula_point(data: EcofixPriceData, point: PricePoint) -> bool:
+    """Return whether an effective personal point came from the fallback formula."""
+    if data.contract_formula is None:
+        return False
+    personal_starts = {personal.start for personal in data.personal}
+    return point.start not in personal_starts and any(
+        public.start == point.start for public in data.public
+    )
+
+
+def contract_formula_fallback_points(
+    data: EcofixPriceData,
+) -> tuple[PricePoint, ...]:
+    """Return only effective price points supplied by the contract fallback."""
+    return tuple(
+        point
+        for point in effective_personal_points(data)
+        if is_contract_formula_point(data, point)
+    )
 
 
 def local_midnight_utc(day: date, timezone: ZoneInfo) -> datetime:

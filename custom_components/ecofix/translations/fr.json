@@ -56,6 +56,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "fallback_active": {
+        "name": "Repli tarifaire actif"
+      }
+    },
     "sensor": {
       "current_price": {
         "name": "Prix de prélèvement"
@@ -128,6 +133,11 @@
       },
       "billing_peak": {
         "name": "Pointe de facturation"
+      }
+    },
+    "switch": {
+      "fallback_notifications": {
+        "name": "Notifications de repli"
       }
     }
   }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
@@ -15,18 +15,26 @@ from homeassistant.util import dt as dt_util
 
 from .api import EcofixApi, EcofixApiError, EcofixAuthError
 from .const import (
+    CONF_ELECTRICITY_TYPE,
     CONF_GSRN,
+    CONF_PRODUCT_NAME,
     CONF_PROJECT_ID,
     CONF_PROJECT_REFERENCE,
+    CONF_PROJECT_START,
+    CONF_RATE_CARD_GROUP_ID,
+    CONF_RATE_CARD_ID,
+    CONF_REGION,
     DOMAIN,
     UPDATE_INTERVAL,
 )
 from .models import (
+    ConsumptionPriceFormula,
     EcofixPriceData,
     EcofixProject,
     MeterData,
     PeakPowerPoint,
     PricePoint,
+    consumption_price_formula,
     deduplicate_points,
     local_midnight_utc,
     points_for_local_day,
@@ -35,6 +43,55 @@ from .models import (
 _LOGGER = logging.getLogger(__name__)
 
 _METER_LOOKBACK_DAYS = 7
+
+
+def _optional_int(value: object) -> int | None:
+    """Return an integer config value when one was saved."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _saved_contract_formula(entry: ConfigEntry) -> ConsumptionPriceFormula | None:
+    """Build a formula from saved non-secret project metadata when possible."""
+    raw_start = entry.data.get(CONF_PROJECT_START)
+    if not raw_start:
+        return None
+    try:
+        start = datetime.fromisoformat(str(raw_start).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if start.tzinfo is None:
+        return None
+
+    return consumption_price_formula(
+        EcofixProject(
+            project_id=int(entry.data[CONF_PROJECT_ID]),
+            reference=str(entry.data[CONF_PROJECT_REFERENCE]),
+            gsrn=str(entry.data[CONF_GSRN]),
+            product_name=str(entry.data.get(CONF_PRODUCT_NAME, "Ecofix")),
+            address="",
+            status="activated",
+            is_dynamic=True,
+            start=start.astimezone(UTC),
+            rate_card_group_id=_optional_int(entry.data.get(CONF_RATE_CARD_GROUP_ID)),
+            rate_card_id=_optional_int(entry.data.get(CONF_RATE_CARD_ID)),
+            electricity_type=str(entry.data.get(CONF_ELECTRICITY_TYPE, "")),
+            region=str(entry.data.get(CONF_REGION, "")),
+        )
+    )
+
+
+def _project_formula_metadata(project: EcofixProject) -> dict[str, object]:
+    """Return the non-secret contract fields needed for future fallback."""
+    return {
+        CONF_ELECTRICITY_TYPE: project.electricity_type,
+        CONF_PROJECT_START: project.start.isoformat() if project.start else None,
+        CONF_RATE_CARD_ID: project.rate_card_id,
+        CONF_RATE_CARD_GROUP_ID: project.rate_card_group_id,
+        CONF_REGION: project.region,
+    }
 
 
 class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
@@ -61,6 +118,9 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
         self.project_reference = str(entry.data[CONF_PROJECT_REFERENCE])
         self.timezone = ZoneInfo(hass.config.time_zone)
         self.project: EcofixProject | None = None
+        self.contract_formula: ConsumptionPriceFormula | None = _saved_contract_formula(
+            entry
+        )
         self._peak_power: tuple[PeakPowerPoint, ...] = ()
         self._peak_refresh_day: date | None = None
 
@@ -95,6 +155,13 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
         )
         if self.project is None:
             raise UpdateFailed("The configured Ecofix project is no longer available")
+        self.contract_formula = consumption_price_formula(self.project)
+        metadata = _project_formula_metadata(self.project)
+        if any(self.entry.data.get(key) != value for key, value in metadata.items()):
+            self.hass.config_entries.async_update_entry(
+                self.entry,
+                data={**self.entry.data, **metadata},
+            )
 
     def _points_or_cached(
         self,
@@ -109,8 +176,7 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
         cached = points_for_local_day(previous, day, self.timezone)
         if isinstance(result, Exception):
             _LOGGER.warning(
-                "%s Ecofix prices for %s are unavailable; keeping %d cached "
-                "points: %s",
+                "%s Ecofix prices for %s are unavailable; keeping %d cached points: %s",
                 source,
                 day,
                 len(cached),
@@ -320,4 +386,5 @@ class EcofixCoordinator(DataUpdateCoordinator[EcofixPriceData]):
             meter_latest_day=meter_latest_day,
             monthly_cost=monthly_cost,
             peak_power=self._peak_power,
+            contract_formula=self.contract_formula,
         )

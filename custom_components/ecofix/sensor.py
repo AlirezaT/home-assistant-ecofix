@@ -46,6 +46,8 @@ from .models import (
     PricePoint,
     average_price,
     cheapest_window,
+    effective_personal_points,
+    is_contract_formula_point,
     next_point,
     point_at,
     points_for_local_day,
@@ -79,7 +81,7 @@ def _day_points(
     offset: int = 0,
 ) -> tuple[PricePoint, ...]:
     return points_for_local_day(
-        data.personal,
+        effective_personal_points(data),
         _local_day(now, timezone, offset),
         timezone,
     )
@@ -108,7 +110,7 @@ def _average(
 def _current_personal(
     data: EcofixPriceData, now: datetime, _timezone: ZoneInfo
 ) -> Decimal | None:
-    point = point_at(data.personal, now)
+    point = point_at(effective_personal_points(data), now)
     return point.price if point else None
 
 
@@ -136,21 +138,61 @@ def _current_injection(
 def _next_personal(
     data: EcofixPriceData, now: datetime, _timezone: ZoneInfo
 ) -> Decimal | None:
-    point = next_point(data.personal, now)
+    point = next_point(effective_personal_points(data), now)
     return point.price if point else None
 
 
-def _personal_price_metadata() -> dict[str, Any]:
+def _api_personal_price_metadata() -> dict[str, Any]:
     return {
         ATTR_SOURCE: SOURCE_PERSONAL,
         "price_type": "all_in_consumption",
         "vat_included": True,
+        "estimated": False,
         "components": "energy, network costs, levies, taxes and VAT",
         "price_details": (
-            "All-in consumption price including energy, network costs, levies, "
-            "taxes and VAT."
+            "All-in consumption price supplied by Ecofix, including energy, "
+            "network costs, levies, taxes and VAT."
         ),
     }
+
+
+def _fallback_personal_price_metadata(data: EcofixPriceData) -> dict[str, Any]:
+    formula = data.contract_formula
+    if formula is None:
+        return _api_personal_price_metadata()
+    attributes: dict[str, Any] = {
+        ATTR_SOURCE: SOURCE_CONTRACT_FORMULA,
+        "price_type": "estimated_contract_energy",
+        "vat_included": True,
+        "estimated": True,
+        "components": "dynamic energy, green energy contribution and VAT",
+        "excluded_components": (
+            "network costs, levies, taxes, capacity tariff and fixed fees"
+        ),
+        "formula": formula.description,
+        "contract_code": formula.contract_code,
+        "region": formula.region,
+        "verified_rate_cards": formula.verification_period,
+        "price_details": (
+            "Estimated contract energy price used only where Ecofix personal "
+            "prices are unavailable."
+        ),
+        "note": (
+            "This fallback is not an all-in invoice price; API personal prices "
+            "always take precedence."
+        ),
+    }
+    if formula.rate_card_group_id is not None:
+        attributes["rate_card_group_id"] = formula.rate_card_group_id
+    return attributes
+
+
+def _personal_point_metadata(
+    data: EcofixPriceData, point: PricePoint | None
+) -> dict[str, Any]:
+    if point is not None and is_contract_formula_point(data, point):
+        return _fallback_personal_price_metadata(data)
+    return _api_personal_price_metadata()
 
 
 def _raw_price_metadata() -> dict[str, Any]:
@@ -193,11 +235,20 @@ def _price_period_attributes(
     return attributes
 
 
+def _personal_period_attributes(
+    data: EcofixPriceData, now: datetime, _timezone: ZoneInfo
+) -> dict[str, Any]:
+    points = effective_personal_points(data)
+    point = point_at(points, now)
+    return _price_period_attributes(points, now, _personal_point_metadata(data, point))
+
+
 def _next_attributes(
     data: EcofixPriceData, now: datetime, _timezone: ZoneInfo
 ) -> dict[str, Any]:
-    attributes = _personal_price_metadata()
-    point = next_point(data.personal, now)
+    points = effective_personal_points(data)
+    point = next_point(points, now)
+    attributes = _personal_point_metadata(data, point)
     if point is not None:
         attributes.update(
             {
@@ -263,12 +314,33 @@ def _series_attributes(
 def _forecast_attributes(
     data: EcofixPriceData, now: datetime, _timezone: ZoneInfo
 ) -> dict[str, Any]:
-    return _series_attributes(
-        data.personal,
-        now,
-        _personal_price_metadata(),
-        lambda price: price,
-    )
+    points = effective_personal_points(data)
+    fallback_flags = [is_contract_formula_point(data, point) for point in points]
+    fallback_count = sum(fallback_flags)
+    if points and fallback_count == len(points):
+        metadata = _fallback_personal_price_metadata(data)
+    elif fallback_count:
+        metadata = _fallback_personal_price_metadata(data)
+        metadata.update(
+            {
+                ATTR_SOURCE: "mixed",
+                "price_type": "mixed_api_and_estimated_contract_price",
+                "note": (
+                    "Ecofix API values take precedence; only missing intervals use "
+                    "the contract-formula estimate."
+                ),
+            }
+        )
+    else:
+        metadata = _api_personal_price_metadata()
+
+    attributes = _series_attributes(points, now, metadata, lambda price: price)
+    attributes["api_price_count"] = len(points) - fallback_count
+    attributes["fallback_price_count"] = fallback_count
+    for item, estimated in zip(attributes[ATTR_PRICES], fallback_flags, strict=True):
+        item["source"] = SOURCE_CONTRACT_FORMULA if estimated else SOURCE_PERSONAL
+        item["estimated"] = estimated
+    return attributes
 
 
 def _injection_forecast_attributes(
@@ -489,9 +561,7 @@ SENSOR_DESCRIPTIONS: tuple[EcofixSensorEntityDescription, ...] = (
         translation_key="current_price",
         icon="mdi:currency-eur",
         value_fn=_current_personal,
-        attributes_fn=lambda data, now, _timezone: _price_period_attributes(
-            data.personal, now, _personal_price_metadata()
-        ),
+        attributes_fn=_personal_period_attributes,
         **PRICE_SENSOR_COMMON,
     ),
     EcofixSensorEntityDescription(
