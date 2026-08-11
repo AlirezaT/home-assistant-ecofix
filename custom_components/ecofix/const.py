@@ -9,12 +9,16 @@ DOMAIN: Final = "ecofix"
 
 CONF_AUTH_TOKEN: Final = "auth_token"
 CONF_EMAIL: Final = "email"
+CONF_ELECTRICITY_TYPE: Final = "electricity_type"
+CONF_FALLBACK_NOTIFICATIONS: Final = "fallback_notifications"
 CONF_GSRN: Final = "gsrn"
 CONF_PROJECT_ID: Final = "project_id"
 CONF_PROJECT_REFERENCE: Final = "project_reference"
 CONF_PRODUCT_NAME: Final = "product_name"
 CONF_PROJECT_START: Final = "project_start"
+CONF_RATE_CARD_ID: Final = "rate_card_id"
 CONF_RATE_CARD_GROUP_ID: Final = "rate_card_group_id"
+CONF_REGION: Final = "region"
 CONF_USER_ID: Final = "user_id"
 
 BASE_URL: Final = "https://mobile.ecofixgp.be"
@@ -45,6 +49,8 @@ ATTR_SOURCE: Final = "source"
 SOURCE_PERSONAL: Final = "personal"
 SOURCE_PUBLIC: Final = "public"
 SOURCE_CONTRACT_FORMULA: Final = "contract_formula"
+
+DEFAULT_FALLBACK_NOTIFICATIONS: Final = True
 
 STATISTIC_SENSOR_KEYS: Final = (
     "lowest_price_today",

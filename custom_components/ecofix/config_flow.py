@@ -22,13 +22,16 @@ from homeassistant.helpers.selector import (
 from .api import EcofixApi, EcofixApiError, EcofixAuthError, EcofixConnectionError
 from .const import (
     CONF_AUTH_TOKEN,
+    CONF_ELECTRICITY_TYPE,
     CONF_EMAIL,
     CONF_GSRN,
+    CONF_PRODUCT_NAME,
     CONF_PROJECT_ID,
     CONF_PROJECT_REFERENCE,
     CONF_PROJECT_START,
-    CONF_PRODUCT_NAME,
     CONF_RATE_CARD_GROUP_ID,
+    CONF_RATE_CARD_ID,
+    CONF_REGION,
     CONF_USER_ID,
     DOMAIN,
 )
@@ -261,10 +264,11 @@ class EcofixConfigFlow(ConfigFlow, domain=DOMAIN):
             CONF_PROJECT_REFERENCE: project.reference,
             CONF_GSRN: project.gsrn,
             CONF_PRODUCT_NAME: project.product_name,
-            CONF_PROJECT_START: (
-                project.start.isoformat() if project.start else None
-            ),
+            CONF_ELECTRICITY_TYPE: project.electricity_type,
+            CONF_PROJECT_START: (project.start.isoformat() if project.start else None),
+            CONF_RATE_CARD_ID: project.rate_card_id,
             CONF_RATE_CARD_GROUP_ID: project.rate_card_group_id,
+            CONF_REGION: project.region,
         }
 
     @staticmethod

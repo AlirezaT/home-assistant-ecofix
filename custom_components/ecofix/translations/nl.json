@@ -56,6 +56,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "fallback_active": {
+        "name": "Prijsfallback actief"
+      }
+    },
     "sensor": {
       "current_price": {
         "name": "Afnameprijs"
@@ -128,6 +133,11 @@
       },
       "billing_peak": {
         "name": "Facturatiepiek"
+      }
+    },
+    "switch": {
+      "fallback_notifications": {
+        "name": "Fallbackmeldingen"
       }
     }
   }

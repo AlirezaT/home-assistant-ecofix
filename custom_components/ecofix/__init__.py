@@ -20,8 +20,9 @@ from .const import (
     STATISTIC_SENSOR_KEYS,
 )
 from .coordinator import EcofixCoordinator
+from .notifications import EcofixFallbackNotifier
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SWITCH]
 
 type EcofixConfigEntry = ConfigEntry[EcofixCoordinator]
 
@@ -66,6 +67,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: EcofixConfigEntry) -> bo
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    notifier = EcofixFallbackNotifier(hass, entry, coordinator)
+    entry.async_on_unload(coordinator.async_add_listener(notifier.schedule_check))
+    notifier.schedule_check()
 
     @callback
     def _handle_quarter_boundary(now: datetime) -> None:

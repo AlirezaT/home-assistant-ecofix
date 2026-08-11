@@ -60,6 +60,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "fallback_active": {
+        "name": "Price fallback active"
+      }
+    },
     "sensor": {
       "current_price": {
         "name": "Consumption price"
@@ -132,6 +137,11 @@
       },
       "billing_peak": {
         "name": "Billing peak"
+      }
+    },
+    "switch": {
+      "fallback_notifications": {
+        "name": "Fallback notifications"
       }
     }
   }
